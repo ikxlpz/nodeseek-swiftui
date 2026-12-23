@@ -710,7 +710,7 @@ final class LocalStore: ObservableObject {
 
 // MARK: - Local notifications + background refresh
 enum NotifyService {
-    static let taskID = "com.example.nodeseekswift.refresh"
+    static let taskID = "com.itachi.nodeswift.refresh"
     static func requestAuth() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }

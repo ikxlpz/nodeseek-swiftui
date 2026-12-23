@@ -346,6 +346,7 @@ struct HomeView: View {
                                 local.recordView(post)
                             }
                         )
+                        .ignorePagingBottomSafeAreaInset()
                         .tag(cat)
                     }
                 }

@@ -936,47 +936,90 @@ struct PostDetailView: View {
         }
     }
 
+    private var navTitle: String {
+        if let t = vm.detail?.title, !t.isEmpty { return t }
+        if !summary.title.isEmpty { return summary.title }
+        return "帖子详情"
+    }
+
+    private var navSubtitle: String {
+        var parts: [String] = []
+        if let cat = Category.fromSlug(vm.detail?.categorySlug)?.rawValue {
+            parts.append(cat)
+        } else if let cat = Category(rawValue: summary.category)?.rawValue {
+            parts.append(cat)
+        } else if !summary.category.isEmpty, summary.category.count <= 8 {
+            parts.append(summary.category)
+        }
+        if let d = vm.detail {
+            parts.append("\(d.totalComments) 条回复")
+        } else if summary.countsKnown != false {
+            parts.append("\(summary.comments) 条回复")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var topBar: some View {
-        HStack {
+        HStack(spacing: 10) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
                     .frame(width: 44, height: 44)
-            }.glassCapsule(radius: 22)
-            Spacer()
-            if settings.translateEnabled {
-                Button { Task { await translate() } } label: {
-                    if translating { ProgressView() }
-                    else { Image(systemName: "character.bubble").font(.system(size: 16)) }
-                }
-                .frame(width: 44, height: 44).glassCapsule(radius: 22)
             }
-            // 1.1.24 去掉顶栏分享按钮：复制链接/ID 在更多菜单里。
-            Menu {
-                Button {
-                    UIPasteboard.general.string = "\(NSConfig.base)/post-\(summary.id)-1"
-                    toast = "帖子链接已复制"
-                } label: { Label("复制帖子链接", systemImage: "link") }
-                Button {
-                    UIPasteboard.general.string = "\(summary.id)"
-                    toast = "帖子 ID 已复制"
-                } label: { Label("复制帖子 ID", systemImage: "number") }
-                Button { Task { await vm.load(opUID: summary.authorUID, isRefresh: true) } } label: { Label("刷新", systemImage: "arrow.clockwise") }
-                Button { showReply = true } label: { Label("回复", systemImage: "square.and.pencil") }
-                Button { Task { await exportToPDF() } } label: {
-                    Label(exportingPDF ? "正在生成 PDF…" : "打包成 PDF", systemImage: "doc.richtext")
-                }
-                .disabled(exportingPDF || vm.detail == nil)
-                if let d = vm.detail, let uid = d.authorUID ?? summary.authorUID,
-                   uid == session.currentUser?.uid {
-                    Button { showEditPost = true } label: { Label("编辑帖子", systemImage: "pencil") }
-                    Button { showLotterySheet = true } label: { Label("抽奖", systemImage: "gift") }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(width: 44, height: 44)
-            }
+            .buttonStyle(.plain)
             .glassCapsule(radius: 22)
+
+            VStack(spacing: 1) {
+                Text(navTitle)
+                    .font(settings.font(15, weight: .semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if !navSubtitle.isEmpty {
+                    Text(navSubtitle)
+                        .font(settings.font(11.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            HStack(spacing: 8) {
+                if settings.translateEnabled {
+                    Button { Task { await translate() } } label: {
+                        if translating { ProgressView() }
+                        else { Image(systemName: "character.bubble").font(.system(size: 16)) }
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 44, height: 44).glassCapsule(radius: 22)
+                }
+                // 1.1.24 去掉顶栏分享按钮：复制链接/ID 在更多菜单里。
+                Menu {
+                    Button {
+                        UIPasteboard.general.string = "\(NSConfig.base)/post-\(summary.id)-1"
+                        toast = "帖子链接已复制"
+                    } label: { Label("复制帖子链接", systemImage: "link") }
+                    Button {
+                        UIPasteboard.general.string = "\(summary.id)"
+                        toast = "帖子 ID 已复制"
+                    } label: { Label("复制帖子 ID", systemImage: "number") }
+                    Button { Task { await vm.load(opUID: summary.authorUID, isRefresh: true) } } label: { Label("刷新", systemImage: "arrow.clockwise") }
+                    Button { showReply = true } label: { Label("回复", systemImage: "square.and.pencil") }
+                    Button { Task { await exportToPDF() } } label: {
+                        Label(exportingPDF ? "正在生成 PDF…" : "打包成 PDF", systemImage: "doc.richtext")
+                    }
+                    .disabled(exportingPDF || vm.detail == nil)
+                    if let d = vm.detail, let uid = d.authorUID ?? summary.authorUID,
+                       uid == session.currentUser?.uid {
+                        Button { showEditPost = true } label: { Label("编辑帖子", systemImage: "pencil") }
+                        Button { showLotterySheet = true } label: { Label("抽奖", systemImage: "gift") }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 44, height: 44)
+                }
+                .glassCapsule(radius: 22)
+            }
         }
         .foregroundColor(.primary)
         .padding(.horizontal, 14).padding(.vertical, 8)

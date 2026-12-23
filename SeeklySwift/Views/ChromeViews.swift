@@ -795,6 +795,59 @@ extension View {
     }
 }
 
+// MARK: - 修复 TabView(.page) 底部安全区空白遮挡
+// TabView(.tabViewStyle(.page)) 底层为 UICollectionView（PagingCollectionView），
+// 即使外层应用了 .ignoresSafeArea(.container, edges: .bottom)，UIKit 仍会为其自动
+// 附加 bottom adjustedContentInset（全面屏 34pt），导致每个分页 Cell 与内部 ScrollView
+// 高度被裁短 34pt，首页底部出现一小块空白遮挡列表。将所属分页 UICollectionView 的
+// contentInsetAdjustmentBehavior 设为 .never 并刷新布局，即可让列表完整延伸至底边。
+private final class PagingBottomInsetFixView: UIView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        fix()
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        fix()
+    }
+    func fix() {
+        DispatchQueue.main.async { [weak self] in
+            var v: UIView? = self?.superview
+            while let cur = v {
+                if let cv = cur as? UICollectionView {
+                    if cv.contentInsetAdjustmentBehavior != .never {
+                        cv.contentInsetAdjustmentBehavior = .never
+                        cv.collectionViewLayout.invalidateLayout()
+                        cv.setNeedsLayout()
+                    }
+                    return
+                }
+                v = cur.superview
+            }
+        }
+    }
+}
+
+private struct DisablePagingCollectionSafeAreaInset: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let v = PagingBottomInsetFixView()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        return v
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        (uiView as? PagingBottomInsetFixView)?.fix()
+    }
+}
+
+extension View {
+    /// 消除 TabView(.page) 底层 UICollectionView 自动附加的底部安全区内边距，
+    /// 让分页内的 ScrollView 完整延伸到屏幕底边，避免底部出现空白遮挡。
+    func ignorePagingBottomSafeAreaInset() -> some View {
+        background(DisablePagingCollectionSafeAreaInset())
+    }
+}
+
 // MARK: - 页面背景底色（1.5 自定义：预设/取色，空 = 随系统）
 struct AppPageBackgroundModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
